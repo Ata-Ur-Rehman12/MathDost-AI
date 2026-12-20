@@ -452,7 +452,6 @@ def call_ai(messages: list[dict[str, str]], lang: str) -> str | None:
     api_key = _get_secret("AI_API_KEY", "")
     model_id = _get_secret("AI_MODEL", "llama-3.3-70b-versatile")
     if not endpoint or not api_key or not model_id:
-        st.session_state["ai_debug"] = "AI config missing (URL, KEY, ya MODEL)."
         return None
     rules = {
         "roman_ur": "Reply in simple Roman Urdu.",
@@ -477,13 +476,9 @@ def call_ai(messages: list[dict[str, str]], lang: str) -> str | None:
             },
             timeout=15,
         )
-        if resp.status_code >= 400:
-            st.session_state["ai_debug"] = f"AI HTTP {resp.status_code}: {resp.text[:180]}"
-            return None
-        st.session_state["ai_debug"] = ""
+        resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"].strip()
-    except Exception as exc:
-        st.session_state["ai_debug"] = f"AI error ({type(exc).__name__}): {exc}"
+    except Exception:
         return None
 
 
@@ -517,7 +512,6 @@ defaults: dict[str, Any] = {
     "last_solved": None,
     "chat_msgs": [],
     "chat_input": "",
-    "ai_debug": "",
     "topic": "addition",
     "table_n": 2,
     "practice_items": [],
@@ -606,7 +600,6 @@ def on_chat_send() -> None:
 def on_chat_clear() -> None:
     st.session_state.chat_msgs = [{"role": "assistant", "text": STRINGS[st.session_state.lang]["chat_welcome"]}]
     st.session_state.chat_input = ""
-    st.session_state.ai_debug = ""
 
 
 # ---------------------------------------------------------
@@ -871,17 +864,12 @@ if active_tab == "solver":
             ai_note = call_ai([{"role": "user", "content": f"Explain {ls['raw']} = {ls['ans']} briefly."}], lang)
             if ai_note:
                 st.info(ai_note)
-            elif st.session_state.get("ai_debug"):
-                st.caption(f"Debug: {st.session_state['ai_debug']}")
 
 # ---------------- TAB 2: AI TUTOR CHAT ----------------
 elif active_tab == "chat":
     with st.container(border=True):
         st.subheader(s["chat_h"])
         st.caption(s["chat_sub"])
-
-        if st.session_state.get("ai_debug"):
-            st.warning(f"Debug: {st.session_state['ai_debug']}")
 
         st_cols = st.columns(4)
         for idx, prompt in enumerate(s["starters"]):
