@@ -413,7 +413,7 @@ def build_steps(raw: str, answer: float | int) -> dict[str, str]:
 
 
 # ---------------------------------------------------------
-# 3. Practice Generator & AI Helper (with debug status)
+# 3. Practice Generator & AI Helper
 # ---------------------------------------------------------
 def gen_practice(topic: str, table_n: int, lang: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
@@ -461,6 +461,11 @@ def call_ai(messages: list[dict[str, str]], lang: str) -> str | None:
         "en": "Reply in simple English.",
     }
     sys_msg = f"You are Math Dost, a friendly math tutor for kids. {rules[lang]}"
+    formatted_msgs = [
+        {"role": m["role"], "content": str(m.get("content", m.get("text", "")))}
+        for m in messages[-8:]
+        if m.get("role") in ("user", "assistant", "system")
+    ]
     try:
         resp = requests.post(
             endpoint,
@@ -468,7 +473,7 @@ def call_ai(messages: list[dict[str, str]], lang: str) -> str | None:
             json={
                 "model": model_id,
                 "temperature": 0.3,
-                "messages": [{"role": "system", "content": sys_msg}, *messages[-8:]],
+                "messages": [{"role": "system", "content": sys_msg}, *formatted_msgs],
             },
             timeout=15,
         )
